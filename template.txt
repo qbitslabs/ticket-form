@@ -1,0 +1,27 @@
+Template Name: event_entry_pass
+Category: UTILITY
+Language: en
+
+Header Type: IMAGE
+(Upload a sample QR PNG when submitting for Meta approval. At runtime the server attaches each guest's generated QR PNG via media ID.)
+
+Body:
+Hello {{1}}, your entry pass is confirmed.
+
+Pass No: {{2}}
+Pass Type: {{3}}
+Admits: {{4}}
+
+Please present the QR code image above at the entry gate. This pass is valid for one-time entry only.
+
+Variables:
+{{1}} = Guest Name
+{{2}} = Pass Number (8-character alphanumeric)
+{{3}} = Pass Type (COUPLE or STAG)
+{{4}} = Admit Count (2 people or 1 person)
+
+Sample Values (for Meta template review):
+{{1}} = Aarav Sharma
+{{2}} = K7M9P2X4
+{{3}} = COUPLE
+{{4}} = 2 people
