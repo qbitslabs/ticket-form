@@ -22,13 +22,14 @@ model Pass {
 }
 
 model IssuedTicket {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  number    String
-  passNo    String   @unique
-  type      PassType
-  entry     Boolean  @default(false)
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String
+  number       String
+  passNo       String   @unique
+  type         PassType
+  entry        Boolean  @default(false)
+  whatsappSent Boolean  @default(false)
+  createdAt    DateTime @default(now())
 }
 
 enum PassType {

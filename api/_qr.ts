@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { PNG } from 'pngjs';
 
-// Exact inner white QR square measured from the 1024x1536 ticket template
+// Exact inner white QR square measured from the 768x1152 optimized ticket template
 const QR_BOX = {
-  x: 308,
-  y: 969,
-  width: 409,
-  height: 374,
+  x: 231,
+  y: 727,
+  width: 307,
+  height: 280,
 } as const;
 
 // 5x7 uppercase bitmap font covering digits, uppercase ASCII, dash, and space.
@@ -119,10 +119,10 @@ export function buildPassQrPng(passNo: string): Buffer {
   const moduleData = qr.modules.data;
 
   // Reserve room inside the white box for the passNo label below the QR
-  const innerPadX = 24;
-  const innerPadTop = 18;
-  const innerPadBottom = 16;
-  const labelGap = 14;
+  const innerPadX = 18;
+  const innerPadTop = 14;
+  const innerPadBottom = 12;
+  const labelGap = 10;
 
   const label = passNo.toUpperCase();
   const charW = 5;
@@ -130,8 +130,8 @@ export function buildPassQrPng(passNo: string): Buffer {
   const charGap = 1;
   const rawTextW = label.length * charW + Math.max(0, label.length - 1) * charGap;
   const textScale = Math.max(
-    3,
-    Math.min(5, Math.floor((QR_BOX.width - innerPadX * 2) / rawTextW))
+    2,
+    Math.min(4, Math.floor((QR_BOX.width - innerPadX * 2) / rawTextW))
   );
   const textW = rawTextW * textScale;
   const textH = charH * textScale;
@@ -179,5 +179,10 @@ export function buildPassQrPng(passNo: string): Buffer {
     }
   }
 
-  return PNG.sync.write(png);
+  // Fast zlib compression & no row filtering keeps pure-JS PNG encoding very fast on serverless
+  return PNG.sync.write(png, {
+    deflateLevel: 1,
+    deflateStrategy: 1,
+    filterType: 0,
+  });
 }

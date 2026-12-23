@@ -70,6 +70,7 @@ async function createUniqueTicket(name: string, number: string, type: PassType) 
             passNo: pass.passNo,
             type,
             entry: false,
+            whatsappSent: false,
           },
         });
 
@@ -142,6 +143,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       qrPngBuffer,
     });
 
+    await prisma.issuedTicket.update({
+      where: { id: ticket.id },
+      data: { whatsappSent: true },
+    });
+
     return res.status(200).json({
       passNo: ticket.passNo,
       name: ticket.name,
@@ -151,7 +157,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       whatsappSent: true,
     });
   } catch (error) {
-    // Ticket is already committed — do NOT create another pass
+    // Ticket is already committed with whatsappSent = false — do NOT create another pass
     const reason = error instanceof Error ? error.message : 'WhatsApp delivery failed.';
     console.error(`Ticket ${ticket.passNo} created, but WhatsApp send failed:`, reason);
 

@@ -12,6 +12,7 @@ export interface GuestRow {
   passNo: string;
   type: 'COUPLE' | 'STAG';
   entry: boolean;
+  whatsappSent: boolean;
   createdAt: string;
 }
 
@@ -36,6 +37,18 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  async function handleCopyScannerLink() {
+    const scannerUrl = `${window.location.origin}/scan`;
+    try {
+      await navigator.clipboard.writeText(scannerUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      window.prompt('Copy scanner link:', scannerUrl);
+    }
+  }
 
   const fetchGuests = useCallback(async () => {
     setLoading(true);
@@ -97,6 +110,14 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
           <h1>Guest List</h1>
         </div>
         <div className="list-header-actions">
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ marginTop: 0 }}
+            onClick={() => void handleCopyScannerLink()}
+          >
+            {copiedLink ? 'Link Copied!' : 'Copy Scanner Link'}
+          </button>
           <button type="button" className="scanner-toggle-btn" onClick={onOpenScanner}>
             Open Scanner
           </button>
@@ -190,6 +211,7 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
               <th>Name</th>
               <th>WhatsApp</th>
               <th>Type</th>
+              <th>WhatsApp</th>
               <th>Entry</th>
               <th>Issued</th>
               <th>QR</th>
@@ -198,13 +220,13 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
           <tbody>
             {loading && guests.length === 0 ? (
               <tr>
-                <td colSpan={7} className="table-empty">
+                <td colSpan={8} className="table-empty">
                   Loading guest list…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="table-empty">
+                <td colSpan={8} className="table-empty">
                   {guests.length === 0
                     ? 'No issued tickets yet.'
                     : 'No guests match your search or filters.'}
@@ -218,6 +240,13 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
                   <td className="mono">{guest.number}</td>
                   <td>
                     <span className="badge badge-neutral">{guest.type}</span>
+                  </td>
+                  <td>
+                    <span
+                      className={`badge ${guest.whatsappSent ? 'badge-success' : 'badge-failed'}`}
+                    >
+                      {guest.whatsappSent ? 'Sent' : 'Failed'}
+                    </span>
                   </td>
                   <td>
                     <span className={`badge ${guest.entry ? 'badge-success' : 'badge-pending'}`}>

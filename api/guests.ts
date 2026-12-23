@@ -17,6 +17,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         passNo: true,
         type: true,
         entry: true,
+        whatsappSent: true,
         createdAt: true,
       },
     });

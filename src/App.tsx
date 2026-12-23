@@ -166,34 +166,29 @@ export function App() {
 
   return (
     <main className="page page-stack">
-      <nav className="top-nav" aria-label="Main navigation">
-        <button
-          type="button"
-          className={`nav-tab ${view === 'issue' ? 'active' : ''}`}
-          onClick={() => switchView('issue')}
-        >
-          Issue Pass
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${view === 'guests' ? 'active' : ''}`}
-          onClick={() => switchView('guests')}
-        >
-          Guest List
-        </button>
-        <button
-          type="button"
-          className={`nav-tab ${view === 'scan' ? 'active' : ''}`}
-          onClick={() => switchView('scan')}
-        >
-          Scanner
-        </button>
-      </nav>
+      {view !== 'scan' && (
+        <nav className="top-nav" aria-label="Main navigation">
+          <button
+            type="button"
+            className={`nav-tab ${view === 'issue' ? 'active' : ''}`}
+            onClick={() => switchView('issue')}
+          >
+            Issue Pass
+          </button>
+          <button
+            type="button"
+            className={`nav-tab ${view === 'guests' ? 'active' : ''}`}
+            onClick={() => switchView('guests')}
+          >
+            Guest List
+          </button>
+        </nav>
+      )}
 
       {view === 'guests' ? (
-        <GuestList onOpenScanner={() => switchView('scan')} />
+        <GuestList onOpenScanner={() => window.open('/scan', '_blank', 'noopener,noreferrer')} />
       ) : view === 'scan' ? (
-        <ScannerPage onBackToGuests={() => switchView('guests')} />
+        <ScannerPage />
       ) : (
       <section className="card" aria-label="Guest Ticket Form">
         <p className="eyebrow">Entry Pass</p>

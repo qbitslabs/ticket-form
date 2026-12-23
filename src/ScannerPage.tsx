@@ -10,9 +10,7 @@ interface ScanResult {
   message: string;
 }
 
-interface ScannerPageProps {
-  onBackToGuests: () => void;
-}
+interface ScannerPageProps {}
 
 const READER_ELEMENT_ID = 'gate-qr-reader';
 
@@ -40,7 +38,7 @@ function playFeedbackTone(kind: 'ok' | 'reject') {
   }
 }
 
-export function ScannerPage({ onBackToGuests }: ScannerPageProps) {
+export function ScannerPage(_props: ScannerPageProps) {
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -212,9 +210,6 @@ export function ScannerPage({ onBackToGuests }: ScannerPageProps) {
           <span className="scan-counter-pill" aria-label="Approved in this session">
             {scanCount} checked in
           </span>
-          <button type="button" className="secondary-btn" onClick={onBackToGuests}>
-            Guest List
-          </button>
         </div>
       </div>
 

@@ -471,6 +471,12 @@ input:disabled {
   border: 1px solid var(--warn-border);
 }
 
+.badge-failed {
+  background: var(--error-bg);
+  color: var(--error-text);
+  border: 1px solid var(--error-border);
+}
+
 .table-empty {
   text-align: center;
   color: var(--muted);
