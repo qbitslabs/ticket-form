@@ -1,4 +1,7 @@
 import { FormEvent, useState } from 'react';
+import { GuestList } from './GuestList';
+
+type PageView = 'issue' | 'guests';
 
 type PassType = 'COUPLE' | 'STAG';
 
@@ -57,6 +60,11 @@ function downloadPngBase64(base64: string, passNo: string) {
 }
 
 export function App() {
+  const [view, setView] = useState<PageView>(() =>
+    window.location.pathname === '/guests' || window.location.hash === '#guests'
+      ? 'guests'
+      : 'issue'
+  );
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
   const [type, setType] = useState<PassType>('COUPLE');
@@ -132,13 +140,41 @@ export function App() {
     setNumber('');
   }
 
+  function switchView(next: PageView) {
+    setView(next);
+    const nextPath = next === 'guests' ? '/guests' : '/';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+  }
+
   const qrDataUrl =
     (ui.status === 'success' || ui.status === 'partial') && ui.data.qrPngBase64
       ? `data:image/png;base64,${ui.data.qrPngBase64}`
       : null;
 
   return (
-    <main className="page">
+    <main className="page page-stack">
+      <nav className="top-nav" aria-label="Main navigation">
+        <button
+          type="button"
+          className={`nav-tab ${view === 'issue' ? 'active' : ''}`}
+          onClick={() => switchView('issue')}
+        >
+          Issue Pass
+        </button>
+        <button
+          type="button"
+          className={`nav-tab ${view === 'guests' ? 'active' : ''}`}
+          onClick={() => switchView('guests')}
+        >
+          Guest List
+        </button>
+      </nav>
+
+      {view === 'guests' ? (
+        <GuestList />
+      ) : (
       <section className="card" aria-label="Guest Ticket Form">
         <p className="eyebrow">Entry Pass</p>
         <h1>Issue Guest Pass</h1>
@@ -282,6 +318,7 @@ export function App() {
           </div>
         )}
       </section>
+      )}
     </main>
   );
 }
