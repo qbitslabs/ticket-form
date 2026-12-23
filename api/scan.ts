@@ -3,9 +3,19 @@ import { PassType } from '@prisma/client';
 import { prisma } from './_prisma.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
+  if (req.method === 'GET') {
+    try {
+      const checkedIn = await prisma.pass.count({ where: { entry: true } });
+      return res.status(200).json({ checkedIn });
+    } catch (error) {
+      console.error('Failed to load checked-in count:', error);
+      return res.status(500).json({ error: 'Could not load checked-in count.' });
+    }
+  }
+
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST');
-    return res.status(405).json({ error: 'Method not allowed. Use POST.' });
+    res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method not allowed. Use GET or POST.' });
   }
 
   const body = (typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body) as
@@ -72,10 +82,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         });
       }
 
-      const ticket = await tx.issuedTicket.findUnique({
-        where: { passNo },
-        select: { name: true },
-      });
+      const [ticket, checkedIn] = await Promise.all([
+        tx.issuedTicket.findUnique({
+          where: { passNo },
+          select: { name: true },
+        }),
+        tx.pass.count({ where: { entry: true } }),
+      ]);
 
       return {
         kind: 'APPROVED' as const,
@@ -83,6 +96,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         type: existing.type,
         admits,
         name: ticket?.name ?? null,
+        checkedIn,
       };
     });
 
@@ -110,6 +124,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       type: result.type,
       admits: result.admits,
       name: result.name,
+      checkedIn: result.checkedIn,
       message: `Approved — admit ${result.admits}.`,
     });
   } catch (error) {

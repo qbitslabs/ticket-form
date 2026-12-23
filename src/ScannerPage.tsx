@@ -7,6 +7,7 @@ interface ScanResult {
   type?: 'COUPLE' | 'STAG';
   admits?: number;
   name?: string | null;
+  checkedIn?: number;
   message: string;
 }
 
@@ -96,7 +97,11 @@ export function ScannerPage(_props: ScannerPageProps) {
       if (payload && payload.status) {
         setResult(payload);
         if (payload.status === 'APPROVED') {
-          setScanCount((c) => c + 1);
+          if (typeof payload.checkedIn === 'number') {
+            setScanCount(payload.checkedIn);
+          } else {
+            setScanCount((c) => c + 1);
+          }
           playFeedbackTone('ok');
         } else {
           playFeedbackTone('reject');
@@ -166,6 +171,18 @@ export function ScannerPage(_props: ScannerPageProps) {
   }, [stopCamera, verifyPass]);
 
   useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch('/api/scan', { cache: 'no-store' });
+        const data = (await res.json().catch(() => null)) as { checkedIn?: number } | null;
+        if (res.ok && typeof data?.checkedIn === 'number') {
+          setScanCount(data.checkedIn);
+        }
+      } catch {
+        // leave current count if offline
+      }
+    })();
+
     void startCamera();
     return () => {
       void stopCamera();
