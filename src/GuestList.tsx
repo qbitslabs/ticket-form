@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { downloadPassQrPng } from './qrDownload';
 
+interface GuestListProps {
+  onOpenScanner: () => void;
+}
+
 export interface GuestRow {
   id: string;
   name: string;
@@ -25,7 +29,7 @@ function formatDate(iso: string): string {
   });
 }
 
-export function GuestList() {
+export function GuestList({ onOpenScanner }: GuestListProps) {
   const [guests, setGuests] = useState<GuestRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,14 +96,19 @@ export function GuestList() {
           <p className="eyebrow">Entry Pass</p>
           <h1>Guest List</h1>
         </div>
-        <button
-          type="button"
-          className="secondary-btn"
-          onClick={() => void fetchGuests()}
-          disabled={loading}
-        >
-          {loading ? 'Refreshing…' : 'Refresh'}
-        </button>
+        <div className="list-header-actions">
+          <button type="button" className="scanner-toggle-btn" onClick={onOpenScanner}>
+            Open Scanner
+          </button>
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => void fetchGuests()}
+            disabled={loading}
+          >
+            {loading ? 'Refreshing…' : 'Refresh'}
+          </button>
+        </div>
       </div>
 
       <div className="stats-grid" aria-label="Guest summary">

@@ -1,7 +1,16 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { GuestList } from './GuestList';
+import { ScannerPage } from './ScannerPage';
 
-type PageView = 'issue' | 'guests';
+type PageView = 'issue' | 'guests' | 'scan';
+
+function readViewFromLocation(): PageView {
+  const path = window.location.pathname;
+  const hash = window.location.hash;
+  if (path === '/scan' || hash === '#scan') return 'scan';
+  if (path === '/guests' || hash === '#guests') return 'guests';
+  return 'issue';
+}
 
 type PassType = 'COUPLE' | 'STAG';
 
@@ -60,11 +69,13 @@ function downloadPngBase64(base64: string, passNo: string) {
 }
 
 export function App() {
-  const [view, setView] = useState<PageView>(() =>
-    window.location.pathname === '/guests' || window.location.hash === '#guests'
-      ? 'guests'
-      : 'issue'
-  );
+  const [view, setView] = useState<PageView>(readViewFromLocation);
+
+  useEffect(() => {
+    const onPopState = () => setView(readViewFromLocation());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [name, setName] = useState('');
   const [number, setNumber] = useState('');
   const [type, setType] = useState<PassType>('COUPLE');
@@ -142,7 +153,7 @@ export function App() {
 
   function switchView(next: PageView) {
     setView(next);
-    const nextPath = next === 'guests' ? '/guests' : '/';
+    const nextPath = next === 'guests' ? '/guests' : next === 'scan' ? '/scan' : '/';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -170,83 +181,97 @@ export function App() {
         >
           Guest List
         </button>
+        <button
+          type="button"
+          className={`nav-tab ${view === 'scan' ? 'active' : ''}`}
+          onClick={() => switchView('scan')}
+        >
+          Scanner
+        </button>
       </nav>
 
       {view === 'guests' ? (
-        <GuestList />
+        <GuestList onOpenScanner={() => switchView('scan')} />
+      ) : view === 'scan' ? (
+        <ScannerPage onBackToGuests={() => switchView('guests')} />
       ) : (
       <section className="card" aria-label="Guest Ticket Form">
         <p className="eyebrow">Entry Pass</p>
-        <h1>Issue Guest Pass</h1>
-        <p className="subtitle">
-          Creates one QR entry pass and sends it to the guest on WhatsApp.
-        </p>
+        <h1>{ui.status === 'success' || ui.status === 'partial' ? 'Guest Pass' : 'Issue Guest Pass'}</h1>
 
-        <form onSubmit={handleSubmit} noValidate>
-          <div className="field">
-            <label htmlFor="guest-name">Guest Name</label>
-            <input
-              id="guest-name"
-              name="name"
-              type="text"
-              placeholder="e.g. Aarav Sharma"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              disabled={isLoading}
-              autoComplete="name"
-              required
-            />
-          </div>
+        {ui.status !== 'success' && ui.status !== 'partial' && (
+          <>
+            <p className="subtitle">
+              Creates one QR entry pass and sends it to the guest on WhatsApp.
+            </p>
 
-          <div className="field">
-            <label htmlFor="guest-number">WhatsApp Number</label>
-            <input
-              id="guest-number"
-              name="number"
-              type="tel"
-              inputMode="tel"
-              placeholder="98XXXXXXXX or 9198XXXXXXXX"
-              value={number}
-              onChange={(e) => setNumber(e.target.value)}
-              disabled={isLoading}
-              autoComplete="tel"
-              required
-            />
-            <p className="hint">Country code optional — 91 (India) is added automatically for 10-digit numbers.</p>
-          </div>
+            <form onSubmit={handleSubmit} noValidate>
+              <div className="field">
+                <label htmlFor="guest-name">Guest Name</label>
+                <input
+                  id="guest-name"
+                  name="name"
+                  type="text"
+                  placeholder="e.g. Aarav Sharma"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  disabled={isLoading}
+                  autoComplete="name"
+                  required
+                />
+              </div>
 
-          <div className="field">
-            <label id="pass-type-label">Pass Type</label>
-            <div className="type-group" role="radiogroup" aria-labelledby="pass-type-label">
-              <button
-                type="button"
-                role="radio"
-                aria-checked={type === 'COUPLE'}
-                className={`type-option ${type === 'COUPLE' ? 'active' : ''}`}
-                onClick={() => setType('COUPLE')}
-                disabled={isLoading}
-              >
-                <span className="type-title">COUPLE</span>
-                <span className="type-meta">Admits 2</span>
+              <div className="field">
+                <label htmlFor="guest-number">WhatsApp Number</label>
+                <input
+                  id="guest-number"
+                  name="number"
+                  type="tel"
+                  inputMode="tel"
+                  placeholder="98XXXXXXXX or 9198XXXXXXXX"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value)}
+                  disabled={isLoading}
+                  autoComplete="tel"
+                  required
+                />
+                <p className="hint">Country code optional — 91 (India) is added automatically for 10-digit numbers.</p>
+              </div>
+
+              <div className="field">
+                <label id="pass-type-label">Pass Type</label>
+                <div className="type-group" role="radiogroup" aria-labelledby="pass-type-label">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={type === 'COUPLE'}
+                    className={`type-option ${type === 'COUPLE' ? 'active' : ''}`}
+                    onClick={() => setType('COUPLE')}
+                    disabled={isLoading}
+                  >
+                    <span className="type-title">COUPLE</span>
+                    <span className="type-meta">Admits 2</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={type === 'STAG'}
+                    className={`type-option ${type === 'STAG' ? 'active' : ''}`}
+                    onClick={() => setType('STAG')}
+                    disabled={isLoading}
+                  >
+                    <span className="type-title">STAG</span>
+                    <span className="type-meta">Admits 1</span>
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" className="submit-btn" disabled={isLoading}>
+                {isLoading ? 'Generating and sending…' : 'Generate and send'}
               </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={type === 'STAG'}
-                className={`type-option ${type === 'STAG' ? 'active' : ''}`}
-                onClick={() => setType('STAG')}
-                disabled={isLoading}
-              >
-                <span className="type-title">STAG</span>
-                <span className="type-meta">Admits 1</span>
-              </button>
-            </div>
-          </div>
-
-          <button type="submit" className="submit-btn" disabled={isLoading}>
-            {isLoading ? 'Generating and sending…' : 'Generate and send'}
-          </button>
-        </form>
+            </form>
+          </>
+        )}
 
         {ui.status === 'success' && (
           <div className="alert alert-success" role="status">
@@ -271,6 +296,9 @@ export function App() {
                 </button>
               </div>
             )}
+            <button type="button" className="submit-btn" onClick={handleReset}>
+              Next
+            </button>
           </div>
         )}
 
@@ -303,8 +331,8 @@ export function App() {
                 </button>
               </div>
             )}
-            <button type="button" className="secondary-btn reset-btn" onClick={handleReset}>
-              Issue a different guest
+            <button type="button" className="submit-btn" onClick={handleReset}>
+              Next
             </button>
           </div>
         )}
