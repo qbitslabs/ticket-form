@@ -1,7 +1,18 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { PNG } from 'pngjs';
 
-// 5x7 uppercase bitmap font covering characters used in NRV27-C-0001 / NRV27-S-0001 and ASCII uppercase/digits.
+// Exact inner white QR square measured from the 1024x1536 ticket template
+const QR_BOX = {
+  x: 308,
+  y: 969,
+  width: 409,
+  height: 374,
+} as const;
+
+// 5x7 uppercase bitmap font covering digits, uppercase ASCII, dash, and space.
 const FONT_5X7: Record<string, string[]> = {
   '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
   '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
@@ -43,74 +54,115 @@ const FONT_5X7: Record<string, string[]> = {
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 };
 
-function setBlackPixel(png: PNG, x: number, y: number) {
+let cachedTemplate: PNG | null = null;
+
+function loadTemplatePng(): PNG {
+  if (cachedTemplate) return cachedTemplate;
+
+  const moduleDir = dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    join(process.cwd(), 'api', 'ticket-template.png'),
+    join(moduleDir, 'ticket-template.png'),
+  ];
+
+  for (const candidate of candidates) {
+    try {
+      const bytes = readFileSync(candidate);
+      cachedTemplate = PNG.sync.read(bytes);
+      return cachedTemplate;
+    } catch {
+      // try next path
+    }
+  }
+
+  throw new Error('Could not load ticket-template.png for QR ticket generation.');
+}
+
+function setPixel(png: PNG, x: number, y: number, r: number, g: number, b: number) {
   if (x < 0 || y < 0 || x >= png.width || y >= png.height) return;
   const idx = (png.width * y + x) << 2;
-  png.data[idx] = 0;
-  png.data[idx + 1] = 0;
-  png.data[idx + 2] = 0;
+  png.data[idx] = r;
+  png.data[idx + 1] = g;
+  png.data[idx + 2] = b;
   png.data[idx + 3] = 255;
 }
 
-function drawRect(png: PNG, startX: number, startY: number, width: number, height: number) {
+function drawRect(
+  png: PNG,
+  startX: number,
+  startY: number,
+  width: number,
+  height: number,
+  shade: 0 | 255
+) {
   for (let y = startY; y < startY + height; y++) {
     for (let x = startX; x < startX + width; x++) {
-      setBlackPixel(png, x, y);
+      setPixel(png, x, y, shade, shade, shade);
     }
   }
 }
 
 /**
- * Generates a black-on-white PNG containing ONLY the passNo in the QR payload,
- * with the passNo printed in crisp bitmap text directly underneath.
- * Uses pure JS (qrcode + pngjs) so it works identically on Vercel without native fonts.
+ * Generates the ticket PNG with the QR code (encoding ONLY passNo) and passNo text
+ * centered inside the white QR box of ticket-template.png.
  */
 export function buildPassQrPng(passNo: string): Buffer {
+  const base = loadTemplatePng();
+  const png = new PNG({ width: base.width, height: base.height });
+  base.data.copy(png.data);
+
+  // Clear inner box to pure white so there are no compression fringes
+  drawRect(png, QR_BOX.x, QR_BOX.y, QR_BOX.width, QR_BOX.height, 255);
+
   const qr = QRCode.create(passNo, { errorCorrectionLevel: 'M' });
   const moduleCount = qr.modules.size;
   const moduleData = qr.modules.data;
 
-  const targetQrSize = 440;
-  const moduleScale = Math.max(8, Math.floor(targetQrSize / moduleCount));
-  const quietZoneModules = 4;
-  const qrSize = (moduleCount + quietZoneModules * 2) * moduleScale;
+  // Reserve room inside the white box for the passNo label below the QR
+  const innerPadX = 24;
+  const innerPadTop = 18;
+  const innerPadBottom = 16;
+  const labelGap = 14;
 
   const label = passNo.toUpperCase();
   const charW = 5;
   const charH = 7;
   const charGap = 1;
-  const maxTextScale = 6;
-  const rawTextWidthUnits = label.length * charW + Math.max(0, label.length - 1) * charGap;
+  const rawTextW = label.length * charW + Math.max(0, label.length - 1) * charGap;
   const textScale = Math.max(
-    2,
-    Math.min(maxTextScale, Math.floor((qrSize - 64) / rawTextWidthUnits))
+    3,
+    Math.min(5, Math.floor((QR_BOX.width - innerPadX * 2) / rawTextW))
   );
-  const textWidth = rawTextWidthUnits * textScale;
-  const textHeight = charH * textScale;
+  const textW = rawTextW * textScale;
+  const textH = charH * textScale;
 
-  const labelGap = 12;
-  const bottomPadding = 36;
-  const width = qrSize;
-  const height = qrSize + labelGap + textHeight + bottomPadding;
+  const maxQrW = QR_BOX.width - innerPadX * 2;
+  const maxQrH = QR_BOX.height - innerPadTop - innerPadBottom - labelGap - textH;
+  const moduleScale = Math.max(1, Math.floor(Math.min(maxQrW, maxQrH) / moduleCount));
+  const qrDrawSize = moduleCount * moduleScale;
 
-  const png = new PNG({ width, height });
-  // Fill pure white opaque background
-  png.data.fill(255);
+  const totalContentH = qrDrawSize + labelGap + textH;
+  const qrStartX = QR_BOX.x + Math.floor((QR_BOX.width - qrDrawSize) / 2);
+  const qrStartY = QR_BOX.y + Math.floor((QR_BOX.height - totalContentH) / 2);
 
-  // Draw QR modules
+  // Draw black QR modules
   for (let row = 0; row < moduleCount; row++) {
     for (let col = 0; col < moduleCount; col++) {
-      const isDark = Boolean(moduleData[row * moduleCount + col]);
-      if (!isDark) continue;
-      const x = (col + quietZoneModules) * moduleScale;
-      const y = (row + quietZoneModules) * moduleScale;
-      drawRect(png, x, y, moduleScale, moduleScale);
+      if (!moduleData[row * moduleCount + col]) continue;
+      drawRect(
+        png,
+        qrStartX + col * moduleScale,
+        qrStartY + row * moduleScale,
+        moduleScale,
+        moduleScale,
+        0
+      );
     }
   }
 
   // Draw centered passNo label underneath the QR
-  const textStartX = Math.floor((width - textWidth) / 2);
-  const textStartY = qrSize + labelGap;
+  const textStartX = QR_BOX.x + Math.floor((QR_BOX.width - textW) / 2);
+  const textStartY = qrStartY + qrDrawSize + labelGap;
 
   for (let i = 0; i < label.length; i++) {
     const ch = label[i];
@@ -121,7 +173,7 @@ export function buildPassQrPng(passNo: string): Buffer {
       const rowBits = glyph[gy];
       for (let gx = 0; gx < charW; gx++) {
         if (rowBits[gx] === '1') {
-          drawRect(png, glyphX + gx * textScale, textStartY + gy * textScale, textScale, textScale);
+          drawRect(png, glyphX + gx * textScale, textStartY + gy * textScale, textScale, textScale, 0);
         }
       }
     }

@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/issue-ticket.ts": {
+      "includeFiles": "api/ticket-template.png"
+    }
+  },
   "rewrites": [
     {
       "source": "/((?!api/).*)",

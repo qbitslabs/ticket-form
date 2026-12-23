@@ -232,10 +232,10 @@ input:disabled {
 }
 
 .qr-preview img {
-  width: 190px;
+  width: 240px;
   max-width: 100%;
-  border-radius: 8px;
-  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 10px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
   background: #fff;
 }
 
@@ -475,6 +475,23 @@ input:disabled {
   text-align: center;
   color: var(--muted);
   padding: 28px 16px;
+}
+
+.table-dl-btn {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.table-dl-btn:hover {
+  background: #f5f4f0;
+  border-color: var(--accent);
 }
 
 @media (max-width: 640px) {

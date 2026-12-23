@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { downloadPassQrPng } from './qrDownload';
 
 export interface GuestRow {
   id: string;
@@ -182,18 +183,19 @@ export function GuestList() {
               <th>Type</th>
               <th>Entry</th>
               <th>Issued</th>
+              <th>QR</th>
             </tr>
           </thead>
           <tbody>
             {loading && guests.length === 0 ? (
               <tr>
-                <td colSpan={6} className="table-empty">
+                <td colSpan={7} className="table-empty">
                   Loading guest list…
                 </td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={6} className="table-empty">
+                <td colSpan={7} className="table-empty">
                   {guests.length === 0
                     ? 'No issued tickets yet.'
                     : 'No guests match your search or filters.'}
@@ -214,6 +216,16 @@ export function GuestList() {
                     </span>
                   </td>
                   <td className="muted-cell">{formatDate(guest.createdAt)}</td>
+                  <td>
+                    <button
+                      type="button"
+                      className="table-dl-btn"
+                      onClick={() => void downloadPassQrPng(guest.passNo)}
+                      aria-label={`Download QR for ${guest.passNo}`}
+                    >
+                      Download QR
+                    </button>
+                  </td>
                 </tr>
               ))
             )}
