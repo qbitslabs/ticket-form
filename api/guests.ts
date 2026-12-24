@@ -22,20 +22,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       },
     });
 
-    // Also reflect live entry status from Pass in case the gate scanner only updated Pass.entry
-    const passNos = tickets.map((t) => t.passNo);
-    const passes =
-      passNos.length > 0
-        ? await prisma.pass.findMany({
-            where: { passNo: { in: passNos } },
-            select: { passNo: true, entry: true },
-          })
-        : [];
-    const passEntryMap = new Map(passes.map((p) => [p.passNo, p.entry]));
-
     const guests = tickets.map((ticket) => ({
       ...ticket,
-      entry: ticket.entry || passEntryMap.get(ticket.passNo) === true,
       createdAt: ticket.createdAt.toISOString(),
     }));
 

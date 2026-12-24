@@ -46,46 +46,27 @@ async function createUniqueTicket(name: string, number: string, type: PassType) 
     const passNo = generateRandomPassCode();
 
     try {
-      const created = await prisma.$transaction(async (tx) => {
-        // Explicit check against both Pass and IssuedTicket before inserting
-        const [existingPass, existingTicket] = await Promise.all([
-          tx.pass.findUnique({ where: { passNo }, select: { id: true } }),
-          tx.issuedTicket.findUnique({ where: { passNo }, select: { id: true } }),
-        ]);
-
-        if (existingPass || existingTicket) {
-          throw new Prisma.PrismaClientKnownRequestError('Pass number collision', {
-            code: 'P2002',
-            clientVersion: Prisma.prismaVersion.client,
-          });
-        }
-
-        const pass = await tx.pass.create({
-          data: {
-            id: randomUUID(),
-            passNo,
-            type,
-            entry: false,
-          },
-        });
-
-        // If IssuedTicket insert fails, the entire transaction rolls back so no orphan Pass remains
-        const ticket = await tx.issuedTicket.create({
-          data: {
-            id: randomUUID(),
-            name,
-            number,
-            passNo: pass.passNo,
-            type,
-            entry: false,
-            whatsappSent: false,
-          },
-        });
-
-        return ticket;
+      const existingTicket = await prisma.issuedTicket.findUnique({
+        where: { passNo },
+        select: { id: true },
       });
 
-      return created;
+      if (existingTicket) {
+        continue;
+      }
+
+      // Uses IssuedTicket ONLY (does not write to Pass or Counter)
+      return await prisma.issuedTicket.create({
+        data: {
+          id: randomUUID(),
+          name,
+          number,
+          passNo,
+          type,
+          entry: false,
+          whatsappSent: false,
+        },
+      });
     } catch (error) {
       if (isNumberUniqueError(error)) {
         throw error;
@@ -129,11 +110,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Pass type must be COUPLE or STAG.' });
   }
 
-  // 0. Enforce one number = one entry before creating any pass
+  // 0. Enforce one number = one entry in IssuedTicket
   try {
     const existingByNumber = await prisma.issuedTicket.findUnique({
       where: { number },
-      select: { passNo: true, name: true },
+      select: { passNo: true },
     });
     if (existingByNumber) {
       return res.status(409).json({
@@ -148,7 +129,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // 1. Create unique Pass + IssuedTicket atomically
+  // 1. Create unique IssuedTicket
   let ticket;
   try {
     ticket = await createUniqueTicket(name, number, type);
@@ -170,7 +151,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     });
   }
 
-  // 2. Render black-on-white QR PNG containing ONLY passNo (with passNo printed underneath)
+  // 2. Render ticket PNG with QR encoding ONLY passNo
   const qrPngBuffer = buildPassQrPng(ticket.passNo);
   const qrPngBase64 = qrPngBuffer.toString('base64');
 

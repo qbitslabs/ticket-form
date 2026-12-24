@@ -1,11 +1,11 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { PassType } from '@prisma/client';
+import { PassType, Prisma } from '@prisma/client';
 import { prisma } from './_prisma.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
-      const checkedIn = await prisma.pass.count({ where: { entry: true } });
+      const checkedIn = await prisma.issuedTicket.count({ where: { entry: true } });
       return res.status(200).json({ checkedIn });
     } catch (error) {
       console.error('Failed to load checked-in count:', error);
@@ -28,10 +28,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.pass.findUnique({
+    const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+      const existing = await tx.issuedTicket.findUnique({
         where: { passNo },
-        select: { id: true, passNo: true, type: true, entry: true },
+        select: { id: true, passNo: true, type: true, name: true, entry: true },
       });
 
       if (!existing) {
@@ -39,20 +39,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       if (existing.entry) {
-        const ticket = await tx.issuedTicket.findUnique({
-          where: { passNo },
-          select: { name: true },
-        });
         return {
           kind: 'ALREADY_USED' as const,
           passNo: existing.passNo,
           type: existing.type,
-          name: ticket?.name ?? null,
+          name: existing.name,
         };
       }
 
       // Conditional update prevents two simultaneous scans from both approving
-      const updated = await tx.pass.updateMany({
+      const updated = await tx.issuedTicket.updateMany({
         where: { passNo, entry: false },
         data: { entry: true },
       });
@@ -62,40 +58,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           kind: 'ALREADY_USED' as const,
           passNo: existing.passNo,
           type: existing.type,
-          name: null,
+          name: existing.name,
         };
       }
 
-      // Keep IssuedTicket in sync (updateMany handles legacy bulk passes not in IssuedTicket)
-      await tx.issuedTicket.updateMany({
-        where: { passNo },
-        data: { entry: true },
-      });
-
       const admits = existing.type === PassType.COUPLE ? 2 : 1;
-
-      const counter = await tx.counter.findFirst({ select: { id: true } });
-      if (counter) {
-        await tx.counter.update({
-          where: { id: counter.id },
-          data: { totalEntries: { increment: admits } },
-        });
-      }
-
-      const [ticket, checkedIn] = await Promise.all([
-        tx.issuedTicket.findUnique({
-          where: { passNo },
-          select: { name: true },
-        }),
-        tx.pass.count({ where: { entry: true } }),
-      ]);
+      const checkedIn = await tx.issuedTicket.count({ where: { entry: true } });
 
       return {
         kind: 'APPROVED' as const,
         passNo: existing.passNo,
         type: existing.type,
         admits,
-        name: ticket?.name ?? null,
+        name: existing.name,
         checkedIn,
       };
     });
