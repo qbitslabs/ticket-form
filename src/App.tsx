@@ -1,13 +1,15 @@
 import { FormEvent, useEffect, useState } from 'react';
+import { Enquiries } from './Enquiries';
 import { GuestList } from './GuestList';
 import { ScannerPage } from './ScannerPage';
 
-type PageView = 'issue' | 'guests' | 'scan';
+type PageView = 'issue' | 'guests' | 'enquiries' | 'scan';
 
 function readViewFromLocation(): PageView {
   const path = window.location.pathname;
   const hash = window.location.hash;
   if (path === '/scan' || hash === '#scan') return 'scan';
+  if (path === '/enquiries' || hash === '#enquiries') return 'enquiries';
   if (path === '/guests' || hash === '#guests') return 'guests';
   return 'issue';
 }
@@ -153,7 +155,14 @@ export function App() {
 
   function switchView(next: PageView) {
     setView(next);
-    const nextPath = next === 'guests' ? '/guests' : next === 'scan' ? '/scan' : '/';
+    const nextPath =
+      next === 'guests'
+        ? '/guests'
+        : next === 'enquiries'
+          ? '/enquiries'
+          : next === 'scan'
+            ? '/scan'
+            : '/';
     if (window.location.pathname !== nextPath) {
       window.history.pushState({}, '', nextPath);
     }
@@ -182,11 +191,20 @@ export function App() {
           >
             Guest List
           </button>
+          <button
+            type="button"
+            className={`nav-tab ${view === 'enquiries' ? 'active' : ''}`}
+            onClick={() => switchView('enquiries')}
+          >
+            Enquiries
+          </button>
         </nav>
       )}
 
       {view === 'guests' ? (
         <GuestList onOpenScanner={() => window.open('/scan', '_blank', 'noopener,noreferrer')} />
+      ) : view === 'enquiries' ? (
+        <Enquiries />
       ) : view === 'scan' ? (
         <ScannerPage />
       ) : (

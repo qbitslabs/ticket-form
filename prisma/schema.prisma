@@ -37,6 +37,18 @@ model IssuedCounter {
   totalEntries Int    @default(0)
 }
 
+model Enquiry {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  number    String
+  email     String?
+  type      PassType?
+  quantity  Int       @default(1)
+  message   String?
+  status    String    @default("NEW")
+  createdAt DateTime  @default(now())
+}
+
 enum PassType {
   COUPLE
   STAG

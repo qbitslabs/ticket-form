@@ -483,6 +483,28 @@ input:disabled {
   padding: 28px 16px;
 }
 
+.stats-grid-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.message-cell {
+  max-width: 240px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.status-select {
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
 .table-dl-btn {
   padding: 6px 10px;
   font-size: 12px;
@@ -811,7 +833,8 @@ body {
 }
 
 @media (max-width: 640px) {
-  .stats-grid {
+  .stats-grid,
+  .stats-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
