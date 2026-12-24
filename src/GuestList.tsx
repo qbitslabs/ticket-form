@@ -211,8 +211,8 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
         <table className="guest-table">
           <thead>
             <tr>
-              <th>Pass No</th>
               <th>Name</th>
+              <th>Pass No</th>
               <th>WhatsApp</th>
               <th>Type</th>
               <th>WhatsApp</th>
@@ -239,8 +239,8 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
             ) : (
               filtered.map((guest) => (
                 <tr key={guest.id}>
-                  <td className="mono">{guest.passNo}</td>
                   <td className="guest-name">{guest.name}</td>
+                  <td className="mono">{guest.passNo}</td>
                   <td className="mono">{guest.number}</td>
                   <td>
                     <span className="badge badge-neutral">{guest.type}</span>
