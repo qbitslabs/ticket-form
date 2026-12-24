@@ -32,6 +32,7 @@ function formatDate(iso: string): string {
 
 export function GuestList({ onOpenScanner }: GuestListProps) {
   const [guests, setGuests] = useState<GuestRow[]>([]);
+  const [totalEntries, setTotalEntries] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
@@ -56,7 +57,7 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
     try {
       const response = await fetch('/api/guests', { cache: 'no-store' });
       const payload = (await response.json().catch(() => null)) as
-        | { guests?: GuestRow[]; error?: string }
+        | { guests?: GuestRow[]; totalEntries?: number; error?: string }
         | null;
 
       if (!response.ok) {
@@ -64,6 +65,9 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
       }
 
       setGuests(Array.isArray(payload?.guests) ? payload.guests : []);
+      if (typeof payload?.totalEntries === 'number') {
+        setTotalEntries(payload.totalEntries);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -138,7 +142,7 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
           <span className="stat-label">Total</span>
         </div>
         <div className="stat-box">
-          <span className="stat-value">{stats.entered}</span>
+          <span className="stat-value">{totalEntries}</span>
           <span className="stat-label">Checked in</span>
         </div>
         <div className="stat-box">

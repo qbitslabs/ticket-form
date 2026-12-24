@@ -32,6 +32,11 @@ model IssuedTicket {
   createdAt    DateTime @default(now())
 }
 
+model IssuedCounter {
+  id           String @id @db.Uuid
+  totalEntries Int    @default(0)
+}
+
 enum PassType {
   COUPLE
   STAG

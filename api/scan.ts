@@ -2,11 +2,16 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { PassType, Prisma } from '@prisma/client';
 import { prisma } from './_prisma.js';
 
+const ISSUED_COUNTER_ID = '00000000-0000-0000-0000-000000000001';
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
-      const checkedIn = await prisma.issuedTicket.count({ where: { entry: true } });
-      return res.status(200).json({ checkedIn });
+      const counter = await prisma.issuedCounter.findUnique({
+        where: { id: ISSUED_COUNTER_ID },
+        select: { totalEntries: true },
+      });
+      return res.status(200).json({ checkedIn: counter?.totalEntries ?? 0 });
     } catch (error) {
       console.error('Failed to load checked-in count:', error);
       return res.status(500).json({ error: 'Could not load checked-in count.' });
@@ -63,7 +68,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const admits = existing.type === PassType.COUPLE ? 2 : 1;
-      const checkedIn = await tx.issuedTicket.count({ where: { entry: true } });
+
+      const counter = await tx.issuedCounter.upsert({
+        where: { id: ISSUED_COUNTER_ID },
+        create: { id: ISSUED_COUNTER_ID, totalEntries: admits },
+        update: { totalEntries: { increment: admits } },
+        select: { totalEntries: true },
+      });
 
       return {
         kind: 'APPROVED' as const,
@@ -71,7 +82,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         type: existing.type,
         admits,
         name: existing.name,
-        checkedIn,
+        checkedIn: counter.totalEntries,
       };
     });
 
