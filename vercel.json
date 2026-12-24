@@ -2,6 +2,9 @@
   "functions": {
     "api/issue-ticket.ts": {
       "includeFiles": "api/ticket-template.png"
+    },
+    "api/guests.ts": {
+      "includeFiles": "api/ticket-template.png"
     }
   },
   "rewrites": [

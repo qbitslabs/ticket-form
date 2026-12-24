@@ -39,6 +39,13 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [batchResult, setBatchResult] = useState<{
+    total: number;
+    sent: number;
+    failed: number;
+    failures: Array<{ passNo: string; name: string; error: string }>;
+  } | null>(null);
 
   async function handleCopyScannerLink() {
     const scannerUrl = `${window.location.origin}/scan`;
@@ -48,6 +55,41 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
       window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
       window.prompt('Copy scanner link:', scannerUrl);
+    }
+  }
+
+  async function handleResendFailed() {
+    setResending(true);
+    setBatchResult(null);
+    setError(null);
+    try {
+      const response = await fetch('/api/guests', { method: 'POST' });
+      const payload = (await response.json().catch(() => null)) as
+        | {
+            total: number;
+            sent: number;
+            failed: number;
+            failures?: Array<{ passNo: string; name: string; error: string }>;
+            error?: string;
+          }
+        | null;
+
+      if (!response.ok || !payload) {
+        throw new Error(payload?.error || `Failed to resend messages (HTTP ${response.status}).`);
+      }
+
+      setBatchResult({
+        total: payload.total,
+        sent: payload.sent,
+        failed: payload.failed,
+        failures: Array.isArray(payload.failures) ? payload.failures : [],
+      });
+
+      await fetchGuests();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend failed messages.');
+    } finally {
+      setResending(false);
     }
   }
 
@@ -88,7 +130,8 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
     const entered = guests.filter((g) => g.entry).length;
     const couples = guests.filter((g) => g.type === 'COUPLE').length;
     const stags = guests.filter((g) => g.type === 'STAG').length;
-    return { total, entered, pending: total - entered, couples, stags };
+    const failedMessages = guests.filter((g) => !g.whatsappSent).length;
+    return { total, entered, pending: total - entered, couples, stags, failedMessages };
   }, [guests]);
 
   const filtered = useMemo(() => {
@@ -114,6 +157,17 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
           <h1>Guest List</h1>
         </div>
         <div className="list-header-actions">
+          <button
+            type="button"
+            className="secondary-btn"
+            style={{ marginTop: 0 }}
+            onClick={() => void handleResendFailed()}
+            disabled={resending || stats.failedMessages === 0}
+          >
+            {resending
+              ? 'Sending…'
+              : `Send Failed (${stats.failedMessages})`}
+          </button>
           <button
             type="button"
             className="secondary-btn"
@@ -197,6 +251,32 @@ export function GuestList({ onOpenScanner }: GuestListProps) {
           </div>
         </div>
       </div>
+
+      {batchResult && (
+        <div
+          className={`alert ${batchResult.failed > 0 ? 'alert-warn' : 'alert-success'}`}
+          role="status"
+          style={{ marginTop: 12, marginBottom: 12 }}
+        >
+          <p className="alert-title" style={{ marginBottom: batchResult.failed > 0 ? 6 : 0 }}>
+            {batchResult.total === 0
+              ? 'No failed messages to send.'
+              : `Batch send complete: ${batchResult.sent} sent, ${batchResult.failed} failed (of ${batchResult.total}).`}
+          </p>
+          {batchResult.failures.length > 0 && (
+            <div style={{ fontSize: 13 }}>
+              {batchResult.failures.slice(0, 5).map((f) => (
+                <div key={f.passNo}>
+                  <strong>{f.name}</strong> ({f.passNo}): {f.error}
+                </div>
+              ))}
+              {batchResult.failures.length > 5 && (
+                <div>…and {batchResult.failures.length - 5} more failed.</div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {error && (
         <div className="alert alert-error" role="alert" style={{ marginTop: 12 }}>
