@@ -33,6 +33,14 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
+function isNumberUniqueError(error: unknown): boolean {
+  if (!isUniqueConstraintError(error)) return false;
+  const target = (error as Prisma.PrismaClientKnownRequestError).meta?.target;
+  if (Array.isArray(target)) return target.includes('number');
+  if (typeof target === 'string') return target.includes('number');
+  return false;
+}
+
 async function createUniqueTicket(name: string, number: string, type: PassType) {
   for (let attempt = 0; attempt < MAX_GENERATION_ATTEMPTS; attempt++) {
     const passNo = generateRandomPassCode();
@@ -79,6 +87,9 @@ async function createUniqueTicket(name: string, number: string, type: PassType) 
 
       return created;
     } catch (error) {
+      if (isNumberUniqueError(error)) {
+        throw error;
+      }
       if (isUniqueConstraintError(error) && attempt < MAX_GENERATION_ATTEMPTS - 1) {
         continue;
       }
@@ -118,11 +129,41 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'Pass type must be COUPLE or STAG.' });
   }
 
+  // 0. Enforce one number = one entry before creating any pass
+  try {
+    const existingByNumber = await prisma.issuedTicket.findUnique({
+      where: { number },
+      select: { passNo: true, name: true },
+    });
+    if (existingByNumber) {
+      return res.status(409).json({
+        error: `A ticket already exists for ${number} (Pass No: ${existingByNumber.passNo}).`,
+        existingPassNo: existingByNumber.passNo,
+      });
+    }
+  } catch (error) {
+    console.error('Failed to check existing ticket by number:', error);
+    return res.status(500).json({
+      error: 'Could not verify existing entries. No pass was created.',
+    });
+  }
+
   // 1. Create unique Pass + IssuedTicket atomically
   let ticket;
   try {
     ticket = await createUniqueTicket(name, number, type);
   } catch (error) {
+    if (isNumberUniqueError(error)) {
+      const existingByNumber = await prisma.issuedTicket
+        .findUnique({ where: { number }, select: { passNo: true } })
+        .catch(() => null);
+      return res.status(409).json({
+        error: existingByNumber
+          ? `A ticket already exists for ${number} (Pass No: ${existingByNumber.passNo}).`
+          : `A ticket already exists for ${number}.`,
+        existingPassNo: existingByNumber?.passNo,
+      });
+    }
     console.error('Failed to create ticket in database:', error);
     return res.status(500).json({
       error: 'Could not save the ticket in the database. No pass was sent.',
