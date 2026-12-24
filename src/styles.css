@@ -403,7 +403,8 @@ input:disabled {
 
 .guest-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   font-size: 14px;
   text-align: left;
   min-width: 640px;
@@ -421,9 +422,36 @@ input:disabled {
 }
 
 .guest-table td {
+  background: #ffffff;
   padding: 11px 12px;
   border-bottom: 1px solid #eeece6;
   vertical-align: middle;
+}
+
+.guest-table th:first-child,
+.guest-table td:first-child {
+  position: sticky;
+  left: 0;
+  width: 112px;
+  min-width: 112px;
+  max-width: 112px;
+  z-index: 2;
+}
+
+.guest-table th:nth-child(2),
+.guest-table td:nth-child(2) {
+  position: sticky;
+  left: 112px;
+  min-width: 128px;
+  z-index: 2;
+  border-right: 1px solid var(--border);
+  box-shadow: 3px 0 6px -3px rgba(0, 0, 0, 0.09);
+}
+
+.guest-table th:first-child,
+.guest-table th:nth-child(2) {
+  background: #faf9f6;
+  z-index: 3;
 }
 
 .guest-table tbody tr:last-child td {
@@ -477,7 +505,13 @@ input:disabled {
   border: 1px solid var(--error-border);
 }
 
-.table-empty {
+.guest-table td.table-empty {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  border-right: none;
+  box-shadow: none;
   text-align: center;
   color: var(--muted);
   padding: 28px 16px;
