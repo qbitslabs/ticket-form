@@ -2,13 +2,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { PassType, Prisma } from '@prisma/client';
 import { prisma } from './_prisma.js';
 
-const ISSUED_COUNTER_ID = '00000000-0000-0000-0000-000000000001';
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method === 'GET') {
     try {
-      const counter = await prisma.issuedCounter.findUnique({
-        where: { id: ISSUED_COUNTER_ID },
+      const counter = await prisma.counter.findFirst({
         select: { totalEntries: true },
       });
       return res.status(200).json({ checkedIn: counter?.totalEntries ?? 0 });
@@ -34,9 +31,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   try {
     const result = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
-      const existing = await tx.issuedTicket.findUnique({
+      const existing = await tx.pass.findUnique({
         where: { passNo },
-        select: { id: true, passNo: true, type: true, name: true, entry: true },
+        select: { id: true, passNo: true, type: true, entry: true },
       });
 
       if (!existing) {
@@ -48,12 +45,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           kind: 'ALREADY_USED' as const,
           passNo: existing.passNo,
           type: existing.type,
-          name: existing.name,
         };
       }
 
       // Conditional update prevents two simultaneous scans from both approving
-      const updated = await tx.issuedTicket.updateMany({
+      const updated = await tx.pass.updateMany({
         where: { passNo, entry: false },
         data: { entry: true },
       });
@@ -63,26 +59,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           kind: 'ALREADY_USED' as const,
           passNo: existing.passNo,
           type: existing.type,
-          name: existing.name,
         };
       }
 
       const admits = existing.type === PassType.COUPLE ? 2 : 1;
 
-      const counter = await tx.issuedCounter.upsert({
-        where: { id: ISSUED_COUNTER_ID },
-        create: { id: ISSUED_COUNTER_ID, totalEntries: admits },
-        update: { totalEntries: { increment: admits } },
-        select: { totalEntries: true },
-      });
+      let checkedIn = admits;
+      const counter = await tx.counter.findFirst({ select: { id: true } });
+      if (counter) {
+        const updatedCounter = await tx.counter.update({
+          where: { id: counter.id },
+          data: { totalEntries: { increment: admits } },
+          select: { totalEntries: true },
+        });
+        checkedIn = updatedCounter.totalEntries;
+      }
 
       return {
         kind: 'APPROVED' as const,
         passNo: existing.passNo,
         type: existing.type,
         admits,
-        name: existing.name,
-        checkedIn: counter.totalEntries,
+        checkedIn,
       };
     });
 
@@ -99,7 +97,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         status: 'ALREADY_USED',
         passNo: result.passNo,
         type: result.type,
-        name: result.name,
         message: 'Pass has already been used.',
       });
     }
@@ -109,7 +106,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       passNo: result.passNo,
       type: result.type,
       admits: result.admits,
-      name: result.name,
       checkedIn: result.checkedIn,
       message: `Approved — admit ${result.admits}.`,
     });

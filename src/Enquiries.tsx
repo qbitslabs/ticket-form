@@ -25,7 +25,11 @@ function formatDate(iso: string): string {
   });
 }
 
-export function Enquiries() {
+interface EnquiriesProps {
+  onOpenScanner: () => void;
+}
+
+export function Enquiries({ onOpenScanner }: EnquiriesProps) {
   const [enquiries, setEnquiries] = useState<EnquiryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +115,13 @@ export function Enquiries() {
           <h1>Enquiries</h1>
         </div>
         <div className="list-header-actions">
+          <button
+            type="button"
+            className="scanner-toggle-btn"
+            onClick={onOpenScanner}
+          >
+            Open Scanner
+          </button>
           <button
             type="button"
             className="secondary-btn"
